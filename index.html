@@ -355,6 +355,8 @@ function cardHTML(app) {
   </a>`;
 }
 
+function bustCache(u) { return u + (u.includes("?") ? "&" : "?") + "v=" + Date.now(); }
+
 function openApp(id) {
   const app = APPS.find(a => a.id === id);
   if (!app) return;
@@ -369,7 +371,7 @@ function openApp(id) {
       .then(r => {
         const sendToken = () => { if (frame.contentWindow) frame.contentWindow.postMessage({ type:"MSAL_TOKEN", token:r.accessToken, email:account.username||"" }, "*"); };
         frame.onload = sendToken;
-        frame.src = app.url;
+        frame.src = bustCache(app.url);
         const readyHandler = (ev) => { if (ev.data && ev.data.type === 'APP_READY') sendToken(); };
         window.addEventListener('message', readyHandler);
         frame._readyHandler = readyHandler;
@@ -381,13 +383,13 @@ function openApp(id) {
           const r = await msalApp.acquireTokenPopup({ scopes: ["Sites.ReadWrite.All"], account });
           const send = () => frame.contentWindow && frame.contentWindow.postMessage({ type:"MSAL_TOKEN", token:r.accessToken, email:account.username||"" }, "*");
           frame.onload = send;
-          frame.src = app.url;
+          frame.src = bustCache(app.url);
           const h = (ev) => { if (ev.data && ev.data.type === 'APP_READY') send(); };
           window.addEventListener('message', h);
           frame._readyHandler = h;
-        } catch (e2) { console.warn("Popup-token mislukt:", e2); frame.src = app.url; }
+        } catch (e2) { console.warn("Popup-token mislukt:", e2); frame.src = bustCache(app.url); }
       });
-  } else { frame.src = app.url; }
+  } else { frame.src = bustCache(app.url); }
 }
 
 function closeOverlay() {
