@@ -258,6 +258,7 @@ async function msalInit() {
       currentAccount = msalApp.getActiveAccount() || accounts[0];
       msalApp.setActiveAccount(currentAccount);
       await loadApp();
+      resumeApp();
     } else { showLogin(); }
   } catch(e) { console.error(e); showLogin(); }
 }
@@ -355,6 +356,24 @@ function cardHTML(app) {
   </a>`;
 }
 
+// Stille tokenaanvraag mislukt (sessie/MFA/24u-limiet): eenmalig opnieuw aanmelden via redirect
+function tokenRedirect(appId, account) {
+  try {
+    const last = Number(sessionStorage.getItem("tokenRedirectAt") || 0);
+    if (Date.now() - last < 120000) return false;           // lusbeveiliging
+    sessionStorage.setItem("tokenRedirectAt", String(Date.now()));
+    sessionStorage.setItem("reopenApp", appId);
+    msalApp.acquireTokenRedirect({ scopes: ["Sites.ReadWrite.All"], account });
+    return true;
+  } catch (e) { console.warn("Redirect mislukt:", e); return false; }
+}
+function resumeApp() {
+  try {
+    const id = sessionStorage.getItem("reopenApp");
+    if (id) { sessionStorage.removeItem("reopenApp"); setTimeout(() => openApp(id), 400); }
+  } catch (e) {}
+}
+
 function bustCache(u) { return u + (u.includes("?") ? "&" : "?") + "v=" + Date.now(); }
 
 function openApp(id) {
@@ -376,7 +395,7 @@ function openApp(id) {
         window.addEventListener('message', readyHandler);
         frame._readyHandler = readyHandler;
       })
-      .catch(e => { console.warn("Token ophalen mislukt:", e); frame.src = bustCache(app.url); });
+      .catch(e => { console.warn("Token ophalen mislukt:", e); if (!tokenRedirect(id, account)) frame.src = bustCache(app.url); });
   } else { frame.src = bustCache(app.url); }
 }
 
